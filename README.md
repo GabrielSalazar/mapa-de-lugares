@@ -2,6 +2,8 @@
 
 Mapa interativo do Auditório Araújo Vianna (Porto Alegre), com visualização dos setores em formato de leque e seleção de poltronas.
 
+🔗 **Demo ao vivo:** [https://mapa-de-lugares.vercel.app](https://mapa-de-lugares.vercel.app)
+
 ## Funcionalidades
 
 - 🗺️ **Mapa interativo** — Visualização SVG dos setores do auditório em formato de leque

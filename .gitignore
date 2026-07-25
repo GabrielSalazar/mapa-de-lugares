@@ -12,3 +12,5 @@ desktop.ini
 
 # Node (caso adicione no futuro)
 node_modules/
+
+.vercel
