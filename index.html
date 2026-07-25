@@ -108,10 +108,11 @@
   .rlabel{flex:0 0 30px;text-align:center;font-size:10.5px;color:var(--ink-soft);
     font-family:"Archivo Narrow",sans-serif;font-weight:600;user-select:none}
   .seat{width:var(--seat-size);height:var(--seat-size);border-radius:50%;border:0;padding:0;background:var(--seat);
-    cursor:pointer;transition:transform .12s,box-shadow .12s,background .12s}
-  .seat.occupied{background:var(--seat-occupied);cursor:not-allowed}
-  .seat.obeso{background:var(--seat-obeso);cursor:help}
-  .seat.selected{background:var(--seat-selected);box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--seat-selected)}
+    color:#ffffff;font-family:"Archivo Narrow",sans-serif;font-size:9px;font-weight:600;display:inline-flex;
+    align-items:center;justify-content:center;cursor:pointer;transition:transform .12s,box-shadow .12s,background .12s;user-select:none}
+  .seat.occupied{background:var(--seat-occupied);color:#666;cursor:not-allowed}
+  .seat.obeso{background:var(--seat-obeso);color:#fff;cursor:help}
+  .seat.selected{background:var(--seat-selected);color:#fff;box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--seat-selected)}
   .seat:not(.occupied):not(.obeso):not(.cadeirante):not(.acomp-cad):hover{background:var(--seat-hover);transform:scale(1.22)}
   .seat.selected:hover{transform:scale(1.22)}
   .seat:focus-visible{outline:2px solid var(--seat-selected);outline-offset:2px}
@@ -376,18 +377,18 @@
     A:{
       name:"Baixa Central",range:"fileiras A5–A16",rowOrder:A_ROWS,
       rowData:{
-        "A5":[3,24,3],
-        "A6":[3,24,3],
-        "A7":[4,24,4],
-        "A8":[4,24,4],
-        "A9":[5,24,5],
-        "A10":[5,24,5],
-        "A11":[5,24,5],
-        "A12":[6,24,6],
-        "A13":[7,24,7],
-        "A14":[7,24,7],
-        "A15":[8,24,8],
-        "A16":[8,24,8]
+        "A5":[3, 15, 3],
+        "A6":[3, 15, 3],
+        "A7":[4, 16, 4],
+        "A8":[4, 17, 4],
+        "A9":[5, 17, 5],
+        "A10":[5, 18, 5],
+        "A11":[5, 18, 5],
+        "A12":[6, 19, 6],
+        "A13":[7, 19, 7],
+        "A14":[7, {left:4, gap:11, right:4}, 7],
+        "A15":[8, {left:4, gap:11, right:4}, 8],
+        "A16":[8, {left:4, gap:11, right:4}, 8]
       }
     },
     B:{
@@ -420,12 +421,10 @@
   let seatView="GOLD";
 
   function seatZone(sk,fila,p,total){
-    /* Baixa Central – A16: obesos nos cantos */
+    /* Baixa Central – A16: obesos no canto esquerdo da Baixa Central (poltronas 9, 10, 11 e 12) */
     if(sk==="A"&&fila==="A16"){
-      if(p<=3) return "exclusivo";
-      if(p===4) return "acompanhante";
-      if(p>=total-2) return "exclusivo";
-      if(p===total-3) return "acompanhante";
+      if(p===9||p===10||p===11) return "exclusivo";
+      if(p===12) return "acompanhante";
     }
     /* Alta Central – B1: obesos no início de cada bloco */
     if(sk==="B"&&fila==="B1"){
@@ -446,6 +445,7 @@
   function makeSeat(sk,fila,rowIdx,p,total){
     const id=fila+"-"+p, zone=seatZone(sk,fila,p,total), b=el("button","seat available");
     b.dataset.id=id;
+    b.textContent=p;
     const zoneLabels={"exclusivo":" · Exclusivo obesos","acompanhante":" · Acompanhante obesos","cadeirante":" · Cadeirante","acomp-cad":" · Acompanhante cadeirante"};
     const zTxt=zoneLabels[zone]||"";
     b.setAttribute("aria-label","Fila "+fila+", poltrona "+p+zTxt+", disponível");
@@ -476,15 +476,38 @@
     for(let bi=0; bi<numBlocks; bi++){
       const col=el("div","block-col"+(S.gold?" gold":""));
       S.rowOrder.forEach((fila,rowIdx)=>{
-        const count=S.rowData[fila][bi];
+        const item=S.rowData[fila][bi];
         const rowDiv=el("div","col-row");
-        const totalInRow=S.rowData[fila].reduce((a,c)=>a+c,0);
-        let seatStart=0;
-        for(let k=0; k<bi; k++) seatStart += S.rowData[fila][k];
 
-        if(count>0){
-          for(let s=0; s<count; s++){
+        let totalInRow=0;
+        S.rowData[fila].forEach(c=>{
+          if(typeof c==='number') totalInRow += c;
+          else if(c && typeof c==='object') totalInRow += (c.left + c.right);
+        });
+
+        let seatStart=0;
+        for(let k=0; k<bi; k++){
+          const c=S.rowData[fila][k];
+          if(typeof c==='number') seatStart += c;
+          else if(c && typeof c==='object') seatStart += (c.left + c.right);
+        }
+
+        if(typeof item==='number' && item>0){
+          for(let s=0; s<item; s++){
             const p=seatStart+s+1;
+            rowDiv.append(makeSeat(sk,fila,rowIdx,p,totalInRow));
+          }
+        }else if(typeof item==='object' && item!==null){
+          for(let s=0; s<item.left; s++){
+            const p=seatStart+s+1;
+            rowDiv.append(makeSeat(sk,fila,rowIdx,p,totalInRow));
+          }
+          const gapDiv=el("div","gapspace");
+          const gapWidth=item.gap * 20 + (item.gap - 1) * 3 + 6;
+          gapDiv.style.width=gapWidth+"px";
+          rowDiv.append(gapDiv);
+          for(let s=0; s<item.right; s++){
+            const p=seatStart+item.left+s+1;
             rowDiv.append(makeSeat(sk,fila,rowIdx,p,totalInRow));
           }
         }
