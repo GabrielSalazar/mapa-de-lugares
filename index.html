@@ -98,13 +98,15 @@
   .badge-gold{font-family:"Archivo Narrow",sans-serif;font-size:11px;font-weight:600;letter-spacing:.08em;
     text-transform:uppercase;color:var(--gold-ink);background:var(--gold-bg);border:1px solid var(--gold-line);
     border-radius:20px;padding:2px 9px}
-  .srow{display:flex;align-items:center;justify-content:center;margin-bottom:var(--seat-gap)}
+  .sector-body{display:flex;align-items:flex-start;justify-content:center;gap:12px;margin-top:8px}
+  .labels-col{display:flex;flex-direction:column;gap:var(--seat-gap);justify-content:flex-start}
+  .labels-col .rlabel{height:var(--seat-size);display:flex;align-items:center;justify-content:center}
+  .block-col{display:flex;flex-direction:column;gap:var(--seat-gap);background:var(--block-bg);border:1px solid var(--block-line);border-radius:12px;padding:8px;align-items:center}
+  .block-col.gold{background:var(--gold-bg);border-color:var(--gold-line)}
+  .col-row{display:flex;gap:var(--seat-gap);justify-content:center;align-items:center;height:var(--seat-size)}
+  .aisle-col{width:12px;flex:0 0 12px}
   .rlabel{flex:0 0 30px;text-align:center;font-size:10.5px;color:var(--ink-soft);
     font-family:"Archivo Narrow",sans-serif;font-weight:600;user-select:none}
-  .blk{display:flex;gap:var(--seat-gap);background:var(--block-bg);padding:var(--seat-gap);border-radius:6px;border:1px solid var(--block-line)}
-  .blk.gold{background:var(--gold-bg);border-color:var(--gold-line)}
-  .aisle{width:16px;flex:0 0 16px}
-  .gapspace{flex:0 0 auto;height:var(--seat-size)}
   .seat{width:var(--seat-size);height:var(--seat-size);border-radius:50%;border:0;padding:0;background:var(--seat);
     cursor:pointer;transition:transform .12s,box-shadow .12s,background .12s}
   .seat.occupied{background:var(--seat-occupied);cursor:not-allowed}
@@ -463,34 +465,40 @@
     const sp=document.createElement("span");sp.textContent=S.range;head.append(sp);
     wrap.append(head);
 
-    /* Find max total seats (widest row) to centre-align narrower rows */
-    let maxTotal=0;
-    S.rowOrder.forEach(fila=>{
-      const blocks=S.rowData[fila];
-      const t=blocks.reduce((a,b)=>a+b,0);
-      if(t>maxTotal) maxTotal=t;
-    });
+    const body=el("div","sector-body");
 
-    S.rowOrder.forEach((fila,rowIdx)=>{
-      const blocks=S.rowData[fila];
-      const total=blocks.reduce((a,b)=>a+b,0);
-      const row=el("div","srow"); row.append(rlabelEl(fila));
-      let seatNum=0;
-      blocks.forEach((n,bi)=>{
-        if(n===0){
-          /* Empty block — skip but keep aisle spacing */
-        }else{
-          const blk=el("div","blk"+(S.gold?" gold":""));
-          for(let k=0;k<n;k++){
-            seatNum++;
-            blk.append(makeSeat(sk,fila,rowIdx,seatNum,total));
+    const leftLabels=el("div","labels-col");
+    S.rowOrder.forEach(fila=>leftLabels.append(rlabelEl(fila)));
+    body.append(leftLabels);
+
+    const numBlocks=S.rowData[S.rowOrder[0]].length;
+
+    for(let bi=0; bi<numBlocks; bi++){
+      const col=el("div","block-col"+(S.gold?" gold":""));
+      S.rowOrder.forEach((fila,rowIdx)=>{
+        const count=S.rowData[fila][bi];
+        const rowDiv=el("div","col-row");
+        const totalInRow=S.rowData[fila].reduce((a,c)=>a+c,0);
+        let seatStart=0;
+        for(let k=0; k<bi; k++) seatStart += S.rowData[fila][k];
+
+        if(count>0){
+          for(let s=0; s<count; s++){
+            const p=seatStart+s+1;
+            rowDiv.append(makeSeat(sk,fila,rowIdx,p,totalInRow));
           }
-          row.append(blk);
         }
-        if(bi<blocks.length-1) row.append(el("div","aisle"));
+        col.append(rowDiv);
       });
-      row.append(rlabelEl(fila)); wrap.append(row);
-    });
+      body.append(col);
+      if(bi<numBlocks-1) body.append(el("div","aisle-col"));
+    }
+
+    const rightLabels=el("div","labels-col");
+    S.rowOrder.forEach(fila=>rightLabels.append(rlabelEl(fila)));
+    body.append(rightLabels);
+
+    wrap.append(body);
     return wrap;
   }
   function renderSeatMap(){
