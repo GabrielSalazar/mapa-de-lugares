@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mapa interativo — Auditório Araújo Vianna</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Archivo+Narrow:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f7f6f2; --panel:#ffffff; --ink:#2a2b28; --ink-soft:#6c6d67; --line:#e4e2d9;
+    --stage:#111111; --stage-ink:#ffffff;
+    --block-bg:#f4ead0; --block-line:#e7d9b6;
+    --gold-bg:#f4e1a0; --gold-line:#e6cd7a; --gold-ink:#8a6d16;
+    --seat:#4caf50; --seat-hover:#3f9942; --seat-occupied:#cccbc4;
+    --seat-selected:#2563d6; --seat-obeso:#e6007e; --seat-acomp:#f98a94;
+    --c-pista:#74c3d0; --c-baixaLat:#f4c96a; --c-gold:#a89b83; --c-baixaCen:#d0cce8;
+    --c-altaLat:#eb9aa9; --c-altaCen:#e6e08c; --c-mesas:#a9e6c4; --c-camarote:#f6cf9a;
+    --radius:14px; --seat-size:20px; --seat-gap:3px;
+  }
+  *{box-sizing:border-box} html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);
+    font-family:"Archivo",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.55;padding:24px 16px 48px}
+  .wrap{max-width:1020px;margin:0 auto}
+  [hidden]{display:none!important}
+
+  header{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+  .eyebrow{font-family:"Archivo Narrow",sans-serif;text-transform:uppercase;letter-spacing:.14em;
+    font-size:12px;color:var(--ink-soft);font-weight:600;margin:0 0 2px}
+  h1{font-size:25px;font-weight:700;margin:0;letter-spacing:-.01em;line-height:1.1}
+  .lead{color:var(--ink-soft);font-size:14px;margin:0 0 16px;max-width:70ch}
+
+  .overview{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;align-items:start}
+  @media (max-width:800px){.overview{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+  .mapcard{padding:10px}
+  #fan{width:100%;height:auto;display:block}
+
+  .sect{stroke:#ffffff;stroke-width:2;cursor:pointer;transition:opacity .12s,filter .12s}
+  .sect.hot{filter:brightness(1.06)}
+  .sect.sel{stroke:#2a2b28;stroke-width:3}
+  .sect-label{pointer-events:none;font-family:"Archivo",sans-serif;font-size:12px;font-weight:600;fill:#33322e}
+  .palco-t{font-family:"Archivo Narrow",sans-serif;font-size:22px;font-weight:600;fill:#fff;letter-spacing:.28em}
+
+  .infocard h2{font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-soft);
+    font-weight:600;margin:0 0 12px;font-family:"Archivo Narrow",sans-serif}
+  .info-empty{color:var(--ink-soft);font-size:14px}
+  .info-name{font-size:19px;font-weight:700;margin:0 0 8px;display:flex;align-items:center;gap:9px}
+  .swatch-sm{width:15px;height:15px;border-radius:4px;flex:0 0 auto;border:1px solid rgba(0,0,0,.12)}
+  .badges{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+  .badge{font-family:"Archivo Narrow",sans-serif;font-size:11.5px;font-weight:600;letter-spacing:.04em;
+    border-radius:20px;padding:3px 10px}
+  .ty-sit{background:#e7f4e8;color:#2e6b32} .ty-stand{background:#e0f2f5;color:#1c6672} .ty-table{background:#e5f6ec;color:#2b7a4f}
+  .badge.pos{background:#f1efe8;color:#5f5e5a}
+  .info-note{font-size:14px;color:var(--ink);margin:0 0 14px}
+  .cta{appearance:none;border:0;background:var(--ink);color:#fff;font-family:inherit;font-weight:600;
+    font-size:14px;padding:11px 16px;border-radius:10px;cursor:pointer;width:100%;display:flex;
+    align-items:center;justify-content:center;gap:8px}
+  .cta:hover{background:#000}
+  .cta.ghost{background:transparent;color:var(--ink-soft);border:1px solid var(--line)}
+  .cta.ghost:hover{color:var(--ink);border-color:var(--ink-soft)}
+
+  .legendcard{margin-top:16px}
+  .legendcard h2{font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-soft);
+    font-weight:600;margin:0 0 12px;font-family:"Archivo Narrow",sans-serif}
+  .legend-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  @media (max-width:720px){.legend-grid{grid-template-columns:repeat(2,1fr)}}
+  .lgi{display:flex;align-items:center;gap:9px;font-size:13px;background:transparent;border:0;
+    font-family:inherit;color:var(--ink);cursor:pointer;padding:4px;border-radius:8px;text-align:left}
+  .lgi:hover{background:#f1efe8}
+  .lgi .sw{width:18px;height:18px;border-radius:5px;flex:0 0 auto;border:1px solid rgba(0,0,0,.1)}
+
+  .note{font-size:12px;color:var(--ink-soft);margin:16px 2px 0;line-height:1.5}
+
+  /* ---- seats screen ---- */
+  .back{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--ink-soft);
+    font-family:inherit;font-size:13.5px;font-weight:600;padding:9px 14px;border-radius:10px;cursor:pointer;margin:0 0 14px}
+  .back:hover{color:var(--ink);border-color:var(--ink-soft)}
+  .seat-title{font-size:18px;font-weight:700;margin:0 0 12px}
+  .tabs{display:flex;flex-wrap:wrap;gap:6px;background:var(--panel);border:1px solid var(--line);
+    border-radius:12px;padding:5px;margin:0 0 12px;width:fit-content}
+  .tab{appearance:none;border:0;background:transparent;cursor:pointer;font-family:inherit;font-size:13.5px;
+    font-weight:600;color:var(--ink-soft);padding:8px 16px;border-radius:8px;transition:background .15s,color .15s}
+  .tab[aria-selected="true"]{background:var(--ink);color:#fff}
+  .tab:focus-visible{outline:2px solid var(--seat-selected);outline-offset:2px}
+  .hint{font-size:12.5px;color:var(--ink-soft);margin:0 0 14px;display:flex;align-items:center;gap:6px}
+  .mapshell{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 8px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .mapinner{width:max-content;margin:0 auto;min-width:100%}
+  .palco{background:#7f8078;color:#fff;width:100%;text-align:center;font-family:"Archivo Narrow",sans-serif;
+    font-weight:600;letter-spacing:.34em;font-size:16px;padding:13px 0;border-radius:8px;margin-bottom:8px}
+  .facing{text-align:center;font-size:11px;color:var(--ink-soft);letter-spacing:.06em;margin:0 0 16px}
+  .sector{margin-top:4px}
+  .sector-head{display:flex;align-items:baseline;gap:10px;justify-content:center;margin:0 0 12px;flex-wrap:wrap}
+  .sector-head b{font-size:15px;font-weight:700}
+  .sector-head span{font-family:"Archivo Narrow",sans-serif;font-size:12.5px;color:var(--ink-soft)}
+  .badge-gold{font-family:"Archivo Narrow",sans-serif;font-size:11px;font-weight:600;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--gold-ink);background:var(--gold-bg);border:1px solid var(--gold-line);
+    border-radius:20px;padding:2px 9px}
+  .srow{display:flex;align-items:center;justify-content:center;margin-bottom:var(--seat-gap)}
+  .rlabel{flex:0 0 30px;text-align:center;font-size:10.5px;color:var(--ink-soft);
+    font-family:"Archivo Narrow",sans-serif;font-weight:600;user-select:none}
+  .blk{display:flex;gap:var(--seat-gap);background:var(--block-bg);padding:var(--seat-gap);border-radius:6px;border:1px solid var(--block-line)}
+  .blk.gold{background:var(--gold-bg);border-color:var(--gold-line)}
+  .aisle{width:16px;flex:0 0 16px}
+  .gapspace{flex:0 0 auto;height:var(--seat-size)}
+  .seat{width:var(--seat-size);height:var(--seat-size);border-radius:50%;border:0;padding:0;background:var(--seat);
+    cursor:pointer;transition:transform .12s,box-shadow .12s,background .12s}
+  .seat.occupied{background:var(--seat-occupied);cursor:not-allowed}
+  .seat.obeso{background:var(--seat-obeso);cursor:help}
+  .seat.selected{background:var(--seat-selected);box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--seat-selected)}
+  .seat:not(.occupied):not(.obeso):hover{background:var(--seat-hover);transform:scale(1.22)}
+  .seat.selected:hover{transform:scale(1.22)}
+  .seat:focus-visible{outline:2px solid var(--seat-selected);outline-offset:2px}
+  .zone{position:relative;display:inline-flex;align-items:center;justify-content:center}
+  .zone::before{content:"";position:absolute;left:-2px;right:-2px;top:-1px;bottom:-3px;border-radius:5px;z-index:0}
+  .zone.exclusivo::before{background:var(--seat-obeso)}
+  .zone.acompanhante::before{background:var(--seat-acomp)}
+  .zone .seat{position:relative;z-index:1}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+  @media (max-width:640px){.grid2{grid-template-columns:1fr}}
+  .card h3{font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-soft);font-weight:600;
+    margin:0 0 12px;font-family:"Archivo Narrow",sans-serif}
+  .slist{display:flex;flex-direction:column;gap:9px}
+  .lg{display:flex;align-items:center;gap:10px;font-size:13.5px}
+  .dot{width:16px;height:16px;border-radius:50%;flex:0 0 auto}
+  .dot.a{background:var(--seat)} .dot.o{background:var(--seat-occupied)}
+  .dot.s{background:var(--seat-selected)} .dot.x{background:var(--seat-obeso)} .dot.ac{background:var(--seat-acomp)}
+  .selhead{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px}
+  .selhead h3{margin:0}
+  .count{background:var(--ink);color:#fff;font-size:12px;font-weight:600;border-radius:20px;padding:3px 11px}
+  .empty{color:var(--ink-soft);font-size:13.5px;margin:2px 0}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 12px}
+  .chip{display:inline-flex;align-items:center;gap:7px;background:#eef3fd;color:#1a49a8;border:1px solid #d3e0f8;
+    border-radius:20px;padding:5px 8px 5px 11px;font-size:12.5px;font-weight:600}
+  .chip.gold{background:#fbf1d3;color:var(--gold-ink);border-color:var(--gold-line)}
+  .chip button{appearance:none;border:0;background:#d3e0f8;color:#1a49a8;width:16px;height:16px;border-radius:50%;
+    cursor:pointer;font-size:11px;line-height:1;display:grid;place-items:center;padding:0}
+  .chip.gold button{background:var(--gold-line);color:var(--gold-ink)}
+  .clearbtn{appearance:none;border:1px solid var(--line);background:transparent;color:var(--ink-soft);
+    font-family:inherit;font-size:12.5px;font-weight:600;padding:7px 12px;border-radius:8px;cursor:pointer}
+  .clearbtn:hover{border-color:var(--ink-soft);color:var(--ink)}
+  .clearbtn:disabled{opacity:.4;cursor:not-allowed}
+
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div aria-hidden="true">
+      <svg width="64" height="64" viewBox="0 0 72 72" fill="none">
+        <path d="M8 34c6-13 16-20 28-20s22 7 28 20" stroke="#c9c8c0" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <circle cx="36" cy="15" r="2.4" fill="#c9c8c0"/>
+        <rect x="12" y="44" width="13" height="9" rx="1.5" fill="#74c3d0"/><rect x="47" y="44" width="13" height="9" rx="1.5" fill="#74c3d0"/>
+        <rect x="27" y="42" width="18" height="8" rx="1.5" fill="#a89b83"/>
+        <rect x="27" y="52" width="18" height="9" rx="1.5" fill="#e6e08c"/>
+      </svg>
+    </div>
+    <div>
+      <p class="eyebrow">Auditório Araújo Vianna · Porto Alegre</p>
+      <h1>Mapa interativo do auditório</h1>
+    </div>
+  </header>
+
+  <!-- ============ OVERVIEW ============ -->
+  <section id="screen-overview">
+    <p class="lead">Toque em qualquer setor para ver os detalhes. Nos setores centrais sentados (Gold, Baixa Central e Alta Central) você pode abrir o mapa de poltronas e montar sua seleção.</p>
+    <div class="overview">
+      <div class="card mapcard">
+        <svg id="fan" viewBox="0 0 900 640" role="img" aria-label="Planta do Auditório Araújo Vianna com os setores em formato de leque">
+          <path d="M 322 42 L 578 42 L 560 156 Q 450 198 340 156 Z" fill="var(--stage)"/>
+          <text class="palco-t" x="450" y="112" text-anchor="middle">PALCO</text>
+          <g id="sectors"></g>
+          <g id="labels"></g>
+        </svg>
+      </div>
+      <aside class="card infocard">
+        <h2>Setor</h2>
+        <div id="infobody"><p class="info-empty">Nenhum setor selecionado. Toque em um setor no mapa para ver os detalhes.</p></div>
+      </aside>
+    </div>
+
+    <div class="card legendcard">
+      <h2>Setores</h2>
+      <div class="legend-grid" id="legend"></div>
+    </div>
+
+    <p class="note">Recriação da planta oficial do Araújo Vianna. A configuração exata (quais setores abrem, preços e disponibilidade) muda conforme cada evento na plataforma de venda (Sympla). O formato em leque e as posições são fiéis; a contagem de poltronas nos setores sentados é ilustrativa.</p>
+  </section>
+
+  <!-- ============ SEATS ============ -->
+  <section id="screen-seats" hidden>
+    <button class="back" onclick="showScreen('overview')">← Voltar ao mapa</button>
+    <h2 class="seat-title" id="seatTitle">Poltronas</h2>
+    <div class="tabs" role="tablist" aria-label="Setor sentado">
+      <button class="tab" role="tab" id="tab-GOLD" aria-selected="true" onclick="seatSetView('GOLD')">Gold</button>
+      <button class="tab" role="tab" id="tab-A" aria-selected="false" onclick="seatSetView('A')">Baixa Central</button>
+      <button class="tab" role="tab" id="tab-B" aria-selected="false" onclick="seatSetView('B')">Alta Central</button>
+    </div>
+    <p class="hint">↔ Em telas menores, arraste o mapa para os lados para ver os três blocos.</p>
+    <div class="mapshell"><div class="mapinner" id="mapinner"></div></div>
+    <div class="grid2">
+      <div class="card">
+        <h3>Legenda</h3>
+        <div class="slist">
+          <div class="lg"><span class="dot a"></span> Disponível</div>
+          <div class="lg"><span class="dot s"></span> Selecionado por você</div>
+          <div class="lg"><span class="dot x"></span> Exclusivo obesos (disponível)</div>
+          <div class="lg"><span class="dot ac"></span> Acompanhante obesos (disponível)</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="selhead"><h3>Sua seleção</h3><span class="count" id="count">0</span></div>
+        <div id="selbody"></div>
+        <button class="clearbtn" id="clear" onclick="clearAll()" disabled>Limpar seleção</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+  /* ---------------- OVERVIEW (fan) ---------------- */
+  const NS="http://www.w3.org/2000/svg";
+  const CX=450, CY=135;
+  function P(r,adeg){const a=adeg*Math.PI/180; return [CX+r*Math.sin(a), CY+r*Math.cos(a)];}
+  function f(p){return p[0].toFixed(1)+" "+p[1].toFixed(1);}
+  function sectorPath(g){
+    const large=Math.abs(g.a1-g.a0)>180?1:0;
+    const p1=P(g.rIn,g.a0),p2=P(g.rOut,g.a0),p3=P(g.rOut,g.a1),p4=P(g.rIn,g.a1);
+    return "M "+f(p1)+" L "+f(p2)+" A "+g.rOut+" "+g.rOut+" 0 "+large+" 0 "+f(p3)+
+           " L "+f(p4)+" A "+g.rIn+" "+g.rIn+" 0 "+large+" 1 "+f(p1)+" Z";
+  }
+  function svgEl(tag,attrs){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);return e;}
+
+  const SECTORS_OV=[
+    {id:"gold",color:"var(--c-gold)",geo:{rIn:74,rOut:120,a0:-30,a1:30},label:["Gold"],
+     name:"Plateia Gold",type:"Sentado",pos:"Frente · central",seats:"GOLD",
+     note:"O setor mais próximo do palco. Poltronas premium, visão frontal privilegiada. Fileiras AA a A4."},
+    {id:"baixaCentral",color:"var(--c-baixaCen)",geo:{rIn:120,rOut:230,a0:-34,a1:34},label:["Baixa","Central"],
+     name:"Baixa Central",type:"Sentado",pos:"Piso inferior · central",seats:"A",
+     note:"Piso inferior, centralizado, de frente para o palco. Ótimo equilíbrio de som e visão. Fileiras A5 a A16. A última fileira (A16) reserva lugares para pessoas obesas e acompanhantes."},
+    {id:"baixaLatE",color:"var(--c-baixaLat)",geo:{rIn:74,rOut:230,a0:-70,a1:-34},label:["Baixa","Lateral"],
+     name:"Baixa Lateral (esquerda)",type:"Sentado",pos:"Piso inferior · lateral",
+     note:"Piso inferior, nas laterais. Preço mais em conta, com ângulo levemente lateral em relação ao palco."},
+    {id:"baixaLatD",color:"var(--c-baixaLat)",geo:{rIn:74,rOut:230,a0:34,a1:70},label:["Baixa","Lateral"],
+     name:"Baixa Lateral (direita)",type:"Sentado",pos:"Piso inferior · lateral",
+     note:"Piso inferior, nas laterais. Preço mais em conta, com ângulo levemente lateral em relação ao palco."},
+    {id:"altaCentral",color:"var(--c-altaCen)",geo:{rIn:248,rOut:430,a0:-40,a1:40},label:["Alta Central"],
+     name:"Alta Central",type:"Sentado",pos:"Elevada · central",seats:"B",
+     note:"Arquibancada central elevada, atrás da baixa. Visão panorâmica e som bem integrado. Fileiras B1 a B19. A primeira fileira (B1) reserva lugares para pessoas obesas e acompanhantes."},
+    {id:"altaLatE",color:"var(--c-altaLat)",geo:{rIn:248,rOut:430,a0:-68,a1:-40},label:["Alta","Lateral"],
+     name:"Alta Lateral (esquerda)",type:"Sentado",pos:"Elevada · lateral",
+     note:"Arquibancada elevada nas laterais. Visão em ângulo e preço costuma ser mais acessível."},
+    {id:"altaLatD",color:"var(--c-altaLat)",geo:{rIn:248,rOut:430,a0:40,a1:68},label:["Alta","Lateral"],
+     name:"Alta Lateral (direita)",type:"Sentado",pos:"Elevada · lateral",
+     note:"Arquibancada elevada nas laterais. Visão em ângulo e preço costuma ser mais acessível."},
+    {id:"pistaE",color:"var(--c-pista)",geo:{rIn:74,rOut:430,a0:-96,a1:-72},label:["Pista","em pé","(esq.)"],
+     name:"Pista Lateral em Pé (esquerda)",type:"Em pé",pos:"Lateral · toda a altura",
+     note:"Área em pé nas laterais, cobrindo toda a altura da casa. Opção mais econômica e movimentada, sem lugar marcado."},
+    {id:"pistaD",color:"var(--c-pista)",geo:{rIn:74,rOut:430,a0:72,a1:96},label:["Pista","em pé","(dir.)"],
+     name:"Pista Lateral em Pé (direita)",type:"Em pé",pos:"Lateral · toda a altura",
+     note:"Área em pé nas laterais, cobrindo toda a altura da casa. Opção mais econômica e movimentada, sem lugar marcado."},
+    {id:"mesasE",color:"var(--c-mesas)",geo:{rIn:432,rOut:470,a0:-46,a1:-15},label:["Mesas","Bistrô"],
+     name:"Mesas Bistrô (esquerda)",type:"Mesa",pos:"Fundo · lateral",
+     note:"Mesas bistrô com 4 lugares, ao fundo. Vendidas por mesa, experiência mais sentada e social."},
+    {id:"mesasD",color:"var(--c-mesas)",geo:{rIn:432,rOut:470,a0:15,a1:46},label:["Mesas","Bistrô"],
+     name:"Mesas Bistrô (direita)",type:"Mesa",pos:"Fundo · lateral",
+     note:"Mesas bistrô com 4 lugares, ao fundo. Vendidas por mesa, experiência mais sentada e social."},
+    {id:"camarote",color:"var(--c-camarote)",geo:{rIn:432,rOut:470,a0:-15,a1:15},label:["Camarote"],
+     name:"Camarote",type:"Sentado",pos:"Fundo · central",
+     note:"Camarote central ao fundo, em posição elevada. Ambiente mais reservado."}
+  ];
+
+  const TYPE_CLASS={"Sentado":"ty-sit","Em pé":"ty-stand","Mesa":"ty-table"};
+  let selectedSector=null;
+
+  function renderFan(){
+    const g=document.getElementById("sectors"), gl=document.getElementById("labels");
+    g.innerHTML=""; gl.innerHTML="";
+    SECTORS_OV.forEach(s=>{
+      const path=svgEl("path",{d:sectorPath(s.geo),fill:s.color,class:"sect"});
+      path.dataset.id=s.id;
+      path.addEventListener("click",()=>selectSector(s.id));
+      path.addEventListener("mouseenter",()=>path.classList.add("hot"));
+      path.addEventListener("mouseleave",()=>path.classList.remove("hot"));
+      g.appendChild(path);
+      const c=P((s.geo.rIn+s.geo.rOut)/2,(s.geo.a0+s.geo.a1)/2);
+      const t=svgEl("text",{x:c[0].toFixed(1),y:c[1].toFixed(1),class:"sect-label","text-anchor":"middle"});
+      const startDy=-(s.label.length-1)*7+4;
+      s.label.forEach((line,i)=>{
+        const ts=svgEl("tspan",{x:c[0].toFixed(1),dy:(i===0?startDy:14)});
+        ts.textContent=line; t.appendChild(ts);
+      });
+      gl.appendChild(t);
+    });
+  }
+
+  function colorHex(varRef){
+    const name=varRef.replace("var(","").replace(")","").trim();
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  function selectSector(id){
+    selectedSector=id;
+    document.querySelectorAll("#sectors .sect").forEach(p=>p.classList.toggle("sel",p.dataset.id===id));
+    const s=SECTORS_OV.find(x=>x.id===id);
+    const box=document.getElementById("infobody");
+    let html="";
+    html+='<p class="info-name"><span class="swatch-sm" style="background:'+s.color+'"></span>'+s.name+'</p>';
+    html+='<div class="badges"><span class="badge '+TYPE_CLASS[s.type]+'">'+s.type+'</span>'
+        +'<span class="badge pos">'+s.pos+'</span></div>';
+    html+='<p class="info-note">'+s.note+'</p>';
+    if(s.seats){
+      html+='<button class="cta" onclick="openSeats(\''+s.seats+'\')">Ver poltronas deste setor →</button>';
+    }else if(s.type==="Em pé"){
+      html+='<button class="cta ghost" disabled>Área em pé · sem lugar marcado</button>';
+    }else if(s.type==="Mesa"){
+      html+='<button class="cta ghost" disabled>Vendido por mesa (4 lugares)</button>';
+    }else{
+      html+='<button class="cta ghost" disabled>Mapa de poltronas indisponível</button>';
+    }
+    box.innerHTML=html;
+  }
+
+  function renderLegend(){
+    const items=[
+      {c:"var(--c-pista)",t:"Lateral em pé",id:"pistaE"},
+      {c:"var(--c-baixaLat)",t:"Baixa Lateral",id:"baixaLatE"},
+      {c:"var(--c-gold)",t:"Plateia Gold",id:"gold"},
+      {c:"var(--c-baixaCen)",t:"Baixa Central",id:"baixaCentral"},
+      {c:"var(--c-altaLat)",t:"Alta Lateral",id:"altaLatE"},
+      {c:"var(--c-altaCen)",t:"Alta Central",id:"altaCentral"},
+      {c:"var(--c-mesas)",t:"Mesas Bistrô",id:"mesasE"},
+      {c:"var(--c-camarote)",t:"Camarote",id:"camarote"}
+    ];
+    const box=document.getElementById("legend"); box.innerHTML="";
+    items.forEach(it=>{
+      const b=document.createElement("button"); b.className="lgi";
+      b.onclick=()=>selectSector(it.id);
+      b.innerHTML='<span class="sw" style="background:'+it.c+'"></span>'+it.t;
+      box.appendChild(b);
+    });
+  }
+
+  /* ---------------- SEATS (poltronas) ---------------- */
+  function seq(prefix,start,end){const a=[];for(let i=start;i<=end;i++)a.push(prefix+i);return a;}
+  const GOLD_ROWS=["AA","AB","A1","A2","A3","A4"], A_ROWS=seq("A",5,16), B_ROWS=seq("B",1,19);
+  const SECTORS={
+    GOLD:{name:"Plateia Gold",range:"fileiras AA–A4 · frente",rows:GOLD_ROWS,gold:true,blocks:[8,14,8],numDir:"ltr"},
+    A:{name:"Baixa Central",range:"fileiras A5–A16",rows:A_ROWS,blocks:[5,30,5],numDir:"rtl",gapRows:["A14","A15","A16"]},
+    B:{name:"Alta Central",range:"fileiras B1–B19",rows:B_ROWS,blocks:[8,14,8],numDir:"ltr"}
+  };
+  const FILA_ORDER=[...GOLD_ROWS,...A_ROWS,...B_ROWS];
+  const selected=new Set();
+  let seatView="GOLD";
+
+  function seatZone(sk,fila,p){
+    if(sk==="A"&&fila==="A16"){ if(p===40||p===38||p===36)return "exclusivo"; if(p===39||p===37)return "acompanhante"; }
+    if(sk==="B"&&fila==="B1"){ if(p===1||p===30)return "exclusivo"; if(p===2||p===29)return "acompanhante"; }
+    return null;
+  }
+  function el(tag,cls){const e=document.createElement(tag);if(cls)e.className=cls;return e;}
+  function rlabelEl(fila){const s=el("span","rlabel");s.textContent=fila;return s;}
+  function makeSeat(sk,fila,rowIdx,p){
+    const id=fila+"-"+p, zone=seatZone(sk,fila,p), b=el("button","seat available");
+    b.dataset.id=id;
+    const zTxt=zone==="exclusivo"?" · Exclusivo obesos":zone==="acompanhante"?" · Acompanhante obesos":"";
+    b.setAttribute("aria-label","Fila "+fila+", poltrona "+p+zTxt+", disponível");
+    b.title="Fila "+fila+" · Poltrona "+p+zTxt+" · Disponível";
+    if(selected.has(id))b.classList.add("selected");
+    b.addEventListener("click",()=>toggle(id,b));
+    if(zone){const w=el("span","zone "+zone);w.appendChild(b);return w;}
+    return b;
+  }
+  function buildSector(sk){
+    const S=SECTORS[sk], wrap=el("div","sector"), head=el("div","sector-head");
+    const b=document.createElement("b");b.textContent=S.name;head.append(b);
+    if(S.gold){const bd=el("span","badge-gold");bd.textContent="Premium";head.append(bd);}
+    const sp=document.createElement("span");sp.textContent=S.range;head.append(sp);
+    wrap.append(head);
+    const blocks=S.blocks, total=blocks.reduce((a,b)=>a+b,0), gapRows=S.gapRows||[];
+    S.rows.forEach((fila,rowIdx)=>{
+      const row=el("div","srow"); row.append(rlabelEl(fila));
+      const isGap=gapRows.indexOf(fila)>=0; let vpos=0;
+      blocks.forEach((n,bi)=>{
+        if(isGap&&bi===1){
+          const spacer=el("div","gapspace"); spacer.style.width=(n*20+(n-1)*3+8)+"px"; row.append(spacer);
+        }else{
+          const blk=el("div","blk"+(S.gold?" gold":""));
+          for(let k=0;k<n;k++){const v=vpos+k+1; const p=S.numDir==="rtl"?(total-v+1):v; blk.append(makeSeat(sk,fila,rowIdx,p));}
+          row.append(blk);
+        }
+        vpos+=n;
+        if(bi<blocks.length-1) row.append(el("div","aisle"));
+      });
+      row.append(rlabelEl(fila)); wrap.append(row);
+    });
+    return wrap;
+  }
+  function renderSeatMap(){
+    const root=document.getElementById("mapinner"); root.innerHTML="";
+    const palco=el("div","palco");palco.textContent="PALCO";root.append(palco);
+    const fc=el("p","facing");fc.textContent="▲ fileiras da frente voltadas para o palco";root.append(fc);
+    root.append(buildSector(seatView));
+  }
+  function toggle(id,btn){
+    if(selected.has(id)){selected.delete(id);btn&&btn.classList.remove("selected");}
+    else{selected.add(id);btn&&btn.classList.add("selected");}
+    updatePanel();
+  }
+  function removeId(id){selected.delete(id);const b=document.querySelector('.seat[data-id="'+id+'"]');if(b)b.classList.remove("selected");updatePanel();}
+  function clearAll(){selected.forEach(id=>{const b=document.querySelector('.seat[data-id="'+id+'"]');if(b)b.classList.remove("selected");});selected.clear();updatePanel();}
+  function parseId(id){const i=id.lastIndexOf("-");return [id.slice(0,i),parseInt(id.slice(i+1),10)];}
+  function isGoldFila(f){return GOLD_ROWS.indexOf(f)>=0;}
+  function updatePanel(){
+    document.getElementById("count").textContent=selected.size;
+    document.getElementById("clear").disabled=selected.size===0;
+    const body=document.getElementById("selbody"); body.innerHTML="";
+    if(selected.size===0){const e=el("p","empty");e.textContent="Nenhuma poltrona escolhida ainda.";body.append(e);return;}
+    const arr=[...selected].sort((a,b)=>{const [af,ap]=parseId(a),[bf,bp]=parseId(b);const d=FILA_ORDER.indexOf(af)-FILA_ORDER.indexOf(bf);return d!==0?d:ap-bp;});
+    const chips=el("div","chips");
+    arr.forEach(id=>{const [fila,p]=parseId(id);const c=el("span","chip"+(isGoldFila(fila)?" gold":""));
+      c.append(document.createTextNode(fila+" · P"+p));
+      const x=document.createElement("button");x.setAttribute("aria-label","Remover "+fila+" poltrona "+p);x.textContent="✕";x.onclick=()=>removeId(id);
+      c.append(x);chips.append(c);});
+    body.append(chips);
+  }
+  function seatSetView(v){
+    seatView=v;
+    ["GOLD","A","B"].forEach(k=>document.getElementById("tab-"+k).setAttribute("aria-selected",String(k===v)));
+    document.getElementById("seatTitle").textContent="Poltronas · "+SECTORS[v].name;
+    renderSeatMap();
+  }
+
+  /* ---------------- screens ---------------- */
+  function showScreen(name){
+    document.getElementById("screen-overview").hidden = name!=="overview";
+    document.getElementById("screen-seats").hidden = name!=="seats";
+    window.scrollTo({top:0,behavior:"smooth"});
+  }
+  function openSeats(key){ seatSetView(key); showScreen("seats"); }
+
+  renderFan();
+  renderLegend();
+  updatePanel();
+</script>
+</body>
+</html>
