@@ -110,13 +110,17 @@
   .seat.occupied{background:var(--seat-occupied);cursor:not-allowed}
   .seat.obeso{background:var(--seat-obeso);cursor:help}
   .seat.selected{background:var(--seat-selected);box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--seat-selected)}
-  .seat:not(.occupied):not(.obeso):hover{background:var(--seat-hover);transform:scale(1.22)}
+  .seat:not(.occupied):not(.obeso):not(.cadeirante):not(.acomp-cad):hover{background:var(--seat-hover);transform:scale(1.22)}
   .seat.selected:hover{transform:scale(1.22)}
   .seat:focus-visible{outline:2px solid var(--seat-selected);outline-offset:2px}
+  .seat.cadeirante{background:#1565C0;cursor:help}
+  .seat.acomp-cad{background:#81D4FA;cursor:help}
   .zone{position:relative;display:inline-flex;align-items:center;justify-content:center}
   .zone::before{content:"";position:absolute;left:-2px;right:-2px;top:-1px;bottom:-3px;border-radius:5px;z-index:0}
   .zone.exclusivo::before{background:var(--seat-obeso)}
   .zone.acompanhante::before{background:var(--seat-acomp)}
+  .zone.cadeirante::before{background:#1565C0}
+  .zone.acomp-cad::before{background:#81D4FA}
   .zone .seat{position:relative;z-index:1}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
   @media (max-width:640px){.grid2{grid-template-columns:1fr}}
@@ -127,6 +131,7 @@
   .dot{width:16px;height:16px;border-radius:50%;flex:0 0 auto}
   .dot.a{background:var(--seat)} .dot.o{background:var(--seat-occupied)}
   .dot.s{background:var(--seat-selected)} .dot.x{background:var(--seat-obeso)} .dot.ac{background:var(--seat-acomp)}
+  .dot.cd{background:#1565C0} .dot.acd{background:#81D4FA}
   .selhead{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px}
   .selhead h3{margin:0}
   .count{background:var(--ink);color:#fff;font-size:12px;font-weight:600;border-radius:20px;padding:3px 11px}
@@ -208,8 +213,10 @@
         <div class="slist">
           <div class="lg"><span class="dot a"></span> Disponível</div>
           <div class="lg"><span class="dot s"></span> Selecionado por você</div>
-          <div class="lg"><span class="dot x"></span> Exclusivo obesos (disponível)</div>
-          <div class="lg"><span class="dot ac"></span> Acompanhante obesos (disponível)</div>
+          <div class="lg"><span class="dot x"></span> Exclusivo obesos</div>
+          <div class="lg"><span class="dot ac"></span> Acompanhante obesos</div>
+          <div class="lg"><span class="dot cd"></span> Cadeirante</div>
+          <div class="lg"><span class="dot acd"></span> Acompanhante cadeirante</div>
         </div>
       </div>
       <div class="card">
@@ -349,31 +356,104 @@
   /* ---------------- SEATS (poltronas) ---------------- */
   function seq(prefix,start,end){const a=[];for(let i=start;i<=end;i++)a.push(prefix+i);return a;}
   const GOLD_ROWS=["AA","AB","A1","A2","A3","A4"], A_ROWS=seq("A",5,16), B_ROWS=seq("B",1,19);
+
+  /* Each sector now uses per-row block definitions for trapezoidal layouts.
+     rowData maps fila -> array of block sizes. Seat numbering is sequential L→R. */
   const SECTORS={
-    GOLD:{name:"Plateia Gold",range:"fileiras AA–A4 · frente",rows:GOLD_ROWS,gold:true,blocks:[8,14,8],numDir:"ltr"},
-    A:{name:"Baixa Central",range:"fileiras A5–A16",rows:A_ROWS,blocks:[5,30,5],numDir:"rtl",gapRows:["A14","A15","A16"]},
-    B:{name:"Alta Central",range:"fileiras B1–B19",rows:B_ROWS,blocks:[8,14,8],numDir:"ltr"}
+    GOLD:{
+      name:"Plateia Gold",range:"fileiras AA–A4 · frente",rowOrder:GOLD_ROWS,gold:true,
+      rowData:{
+        "AA":[9,8,10,8],   // ≈35
+        "AB":[9,8,10,8],   // ≈35
+        "A1":[10,9,11,8],  // ≈38
+        "A2":[10,10,11,9], // ≈40
+        "A3":[11,12,12,10],// ≈45
+        "A4":[13,14,14,12] // ≈53
+      }
+    },
+    A:{
+      name:"Baixa Central",range:"fileiras A5–A16",rowOrder:A_ROWS,
+      rowData:{
+        "A5":[3,14,3],
+        "A6":[3,14,3],
+        "A7":[4,16,4],
+        "A8":[4,18,4],
+        "A9":[5,18,5],
+        "A10":[5,20,5],
+        "A11":[5,20,5],
+        "A12":[6,22,6],
+        "A13":[7,22,7],
+        "A14":[7,24,7],
+        "A15":[8,24,8],
+        "A16":[8,24,8]
+      }
+    },
+    B:{
+      name:"Alta Central",range:"fileiras B1–B19",rowOrder:B_ROWS,
+      rowData:{
+        "B1":[3,14,14,3],
+        "B2":[3,14,14,3],
+        "B3":[3,16,16,3],
+        "B4":[3,16,16,3],
+        "B5":[4,16,16,4],
+        "B6":[4,18,18,4],
+        "B7":[5,18,18,5],
+        "B8":[5,18,18,5],
+        "B9":[6,20,20,6],
+        "B10":[6,20,20,6],
+        "B11":[7,20,20,7],
+        "B12":[7,22,22,7],
+        "B13":[7,22,22,7],
+        "B14":[8,22,22,8],
+        "B15":[8,10,10,10,10,8],
+        "B16":[8,10,10,10,10,8],
+        "B17":[8,10,10,10,10,8],
+        "B18":[0,12,12,12,12,0],
+        "B19":[0,10,10,10,10,0]
+      }
+    }
   };
   const FILA_ORDER=[...GOLD_ROWS,...A_ROWS,...B_ROWS];
   const selected=new Set();
   let seatView="GOLD";
 
-  function seatZone(sk,fila,p){
-    if(sk==="A"&&fila==="A16"){ if(p===40||p===38||p===36)return "exclusivo"; if(p===39||p===37)return "acompanhante"; }
-    if(sk==="B"&&fila==="B1"){ if(p===1||p===30)return "exclusivo"; if(p===2||p===29)return "acompanhante"; }
+  function seatZone(sk,fila,p,total){
+    /* Baixa Central – A16: obesos nos cantos */
+    if(sk==="A"&&fila==="A16"){
+      if(p<=3) return "exclusivo";
+      if(p===4) return "acompanhante";
+      if(p>=total-2) return "exclusivo";
+      if(p===total-3) return "acompanhante";
+    }
+    /* Alta Central – B1: obesos no início de cada bloco */
+    if(sk==="B"&&fila==="B1"){
+      if(p===1||p===2) return "exclusivo";
+      if(p===3) return "acompanhante";
+      if(p>=total-1) return "exclusivo";
+      if(p===total-2) return "acompanhante";
+    }
+    /* Alta Central – B17: cadeirante + acompanhante (esquerda) */
+    if(sk==="B"&&fila==="B17"){
+      if(p===1) return "cadeirante";
+      if(p===2) return "acomp-cad";
+    }
     return null;
   }
   function el(tag,cls){const e=document.createElement(tag);if(cls)e.className=cls;return e;}
   function rlabelEl(fila){const s=el("span","rlabel");s.textContent=fila;return s;}
-  function makeSeat(sk,fila,rowIdx,p){
-    const id=fila+"-"+p, zone=seatZone(sk,fila,p), b=el("button","seat available");
+  function makeSeat(sk,fila,rowIdx,p,total){
+    const id=fila+"-"+p, zone=seatZone(sk,fila,p,total), b=el("button","seat available");
     b.dataset.id=id;
-    const zTxt=zone==="exclusivo"?" · Exclusivo obesos":zone==="acompanhante"?" · Acompanhante obesos":"";
+    const zoneLabels={"exclusivo":" · Exclusivo obesos","acompanhante":" · Acompanhante obesos","cadeirante":" · Cadeirante","acomp-cad":" · Acompanhante cadeirante"};
+    const zTxt=zoneLabels[zone]||"";
     b.setAttribute("aria-label","Fila "+fila+", poltrona "+p+zTxt+", disponível");
     b.title="Fila "+fila+" · Poltrona "+p+zTxt+" · Disponível";
+    if(zone==="cadeirante") b.classList.add("cadeirante");
+    if(zone==="acomp-cad") b.classList.add("acomp-cad");
     if(selected.has(id))b.classList.add("selected");
     b.addEventListener("click",()=>toggle(id,b));
-    if(zone){const w=el("span","zone "+zone);w.appendChild(b);return w;}
+    if(zone&&zone!=="cadeirante"&&zone!=="acomp-cad"){const w=el("span","zone "+zone);w.appendChild(b);return w;}
+    if(zone==="cadeirante"||zone==="acomp-cad"){const w=el("span","zone "+zone);w.appendChild(b);return w;}
     return b;
   }
   function buildSector(sk){
@@ -382,19 +462,31 @@
     if(S.gold){const bd=el("span","badge-gold");bd.textContent="Premium";head.append(bd);}
     const sp=document.createElement("span");sp.textContent=S.range;head.append(sp);
     wrap.append(head);
-    const blocks=S.blocks, total=blocks.reduce((a,b)=>a+b,0), gapRows=S.gapRows||[];
-    S.rows.forEach((fila,rowIdx)=>{
+
+    /* Find max total seats (widest row) to centre-align narrower rows */
+    let maxTotal=0;
+    S.rowOrder.forEach(fila=>{
+      const blocks=S.rowData[fila];
+      const t=blocks.reduce((a,b)=>a+b,0);
+      if(t>maxTotal) maxTotal=t;
+    });
+
+    S.rowOrder.forEach((fila,rowIdx)=>{
+      const blocks=S.rowData[fila];
+      const total=blocks.reduce((a,b)=>a+b,0);
       const row=el("div","srow"); row.append(rlabelEl(fila));
-      const isGap=gapRows.indexOf(fila)>=0; let vpos=0;
+      let seatNum=0;
       blocks.forEach((n,bi)=>{
-        if(isGap&&bi===1){
-          const spacer=el("div","gapspace"); spacer.style.width=(n*20+(n-1)*3+8)+"px"; row.append(spacer);
+        if(n===0){
+          /* Empty block — skip but keep aisle spacing */
         }else{
           const blk=el("div","blk"+(S.gold?" gold":""));
-          for(let k=0;k<n;k++){const v=vpos+k+1; const p=S.numDir==="rtl"?(total-v+1):v; blk.append(makeSeat(sk,fila,rowIdx,p));}
+          for(let k=0;k<n;k++){
+            seatNum++;
+            blk.append(makeSeat(sk,fila,rowIdx,seatNum,total));
+          }
           row.append(blk);
         }
-        vpos+=n;
         if(bi<blocks.length-1) row.append(el("div","aisle"));
       });
       row.append(rlabelEl(fila)); wrap.append(row);
